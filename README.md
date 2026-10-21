@@ -93,8 +93,8 @@ Default package settings and what they do:
 
 #### Default Commands
 
-Command | Usage | Description |
-|---|---|
+| Command | Usage | Description |
+|---|---|---|
 | `help` | `help` | Lists all registered commands |
 | `clear` | `clear` | Clears the console output |
 | `quit` | `quit` | Exits the application or play mode in the editor |
