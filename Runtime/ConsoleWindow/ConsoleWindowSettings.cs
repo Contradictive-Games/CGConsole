@@ -5,6 +5,11 @@ namespace CG.Console
     [CreateAssetMenu(fileName = "Console Window Settings", menuName = Globals.k_PACKAGE_NAME + "/Console Window Settings")]
     public sealed class ConsoleWindowSettings : ScriptableObject
     {
+        [Header("Window")]
+        public Color BackgroundColor = new(0.151f, 0.151f, 0.151f, 1f);
+        public Color TopBarColor = new(0.008f, 0.031f, 1f);
+        [Range(0.1f, 1f)] public float Opacity = 1f;
+        
         [Header("Input Field")]
         public Color InputFieldBackgroundColor = Color.white;
         public Color InputTextColor = Color.black;
