@@ -28,7 +28,7 @@ namespace CG.Console
             public Color Color;
         }
 
-        public const int k_MinTextSize = 2;
+        public const int k_MinTextSize = 8;
         public const int k_MaxTextSize = 72;
         public const float k_MinOpacity = 0.1f;
 

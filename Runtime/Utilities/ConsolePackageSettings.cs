@@ -60,10 +60,10 @@ namespace CG.Console
 #if UNITY_EDITOR
             settings = AssetDatabase.LoadAssetAtPath<ConsolePackageSettings>(Globals.k_SettingsAssetPath);
 
-            if(settings == null)
+            if (settings == null)
             {
-                if(!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
-                if(!AssetDatabase.IsValidFolder(Globals.k_SettingsAssetDirectory)) AssetDatabase.CreateFolder("Assets/Resources", Globals.k_PACKAGE_NAME);
+                if (!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
+                if (!AssetDatabase.IsValidFolder(Globals.k_SettingsAssetDirectory)) AssetDatabase.CreateFolder("Assets/Resources", Globals.k_PACKAGE_NAME);
 
                 settings = CreateInstance<ConsolePackageSettings>();
                 settings.ResetToDefaults();
@@ -88,20 +88,20 @@ namespace CG.Console
         {
             foreach (var cmd in DefaultCommands)
             {
-                if (cmd.CommandName == commandName && cmd.Enabled) return true;
+                if (cmd.CommandName == commandName) return cmd.Enabled;
             }
-            return false;
+            return true;
         }
 
         internal bool AddMissingDefaultCommands()
         {
             var merged = new List<DefaultCommandSetting>(DefaultCommands);
-            foreach(var cmd in CreateDefaulstList())
+            foreach (var cmd in CreateDefaulstList())
             {
-                if(!merged.Exists(c => c.CommandName == cmd.CommandName)) merged.Add(cmd);
+                if (!merged.Exists(c => c.CommandName == cmd.CommandName)) merged.Add(cmd);
             }
 
-            if(merged.Count == DefaultCommands.Length) return false;
+            if (merged.Count == DefaultCommands.Length) return false;
             DefaultCommands = merged.ToArray();
             return true;
         }
@@ -133,6 +133,10 @@ namespace CG.Console
                 new DefaultCommandSetting("get_intkey", true),
                 new DefaultCommandSetting("get_floatkey", true),
                 new DefaultCommandSetting("get_stringkey", true),
+                new DefaultCommandSetting("console_color", true),
+                new DefaultCommandSetting("console_text_size", true),
+                new DefaultCommandSetting("console_opacity", true),
+                new DefaultCommandSetting("console_reset", true),
             };
         }
     }

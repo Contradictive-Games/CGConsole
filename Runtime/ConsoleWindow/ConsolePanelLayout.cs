@@ -76,13 +76,13 @@ namespace CG.Console
 
         public static Vector2 ClampSize(Vector2 size, Vector2 min, Vector2 max)
         {
-            return Vector2.Max(Vector2.Min(size, max), Vector2.Max(min, max));
+            return Vector2.Max(Vector2.Min(size, max), Vector2.Min(min, max));
         }
 
         public static Vector2 ClampPosition(Vector2 position, Vector2 size, Vector2 available)
         {
             float x = Mathf.Clamp(position.x, 0f, Mathf.Max(0f, available.x - size.x));
-            float y = Mathf.Clamp(position.y, Mathf.Max(0f, size.y - available.y), 0f);
+            float y = Mathf.Clamp(position.y, Mathf.Min(0f, size.y - available.y), 0f);
             return new Vector2(x, y);
         }
     }

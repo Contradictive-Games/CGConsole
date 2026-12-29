@@ -50,7 +50,7 @@ To try any samples, select the package in **Package Manager** and open the **Sam
 
 ## Quick Start
 
-1. Import the **Console Demo** sample and drag `ConsolePanel` into your scene
+1. Import the **Console Demo** sample and drag `DevConsole` into your scene
    (or add the **CG Console/Console Window** component to your own UI).
 2. Add a command to any MonoBehaviour that implements `ICommandProvider`:
 
@@ -78,7 +78,10 @@ The window will look like:
 
 Default package settings and what they do:
 
-
+- IncludeInReleaseBuilds ***(default: false)***
+    - This setting will allow the console to work in non Debug/Development builds. If turned off, this will strip the console's functionality in a non Debug/Development build.
+- ToggleKey ***(default: BackQuote)***
+    - The key to open/close the console window
 - EnableLoggingForCommandRegistration ***(default: false)***
     - This setting will log into the console the details for when the command was being registered
 - RequireInterfaceForRegistration ***(default: true)***
@@ -99,9 +102,13 @@ Default package settings and what they do:
 | `clear` | `clear` | Clears the console output |
 | `quit` | `quit` | Exits the application or play mode in the editor |
 | `load` | `load <scene_name>` | Loads a scene (scene must be in Build Settings, non-async) |
-| `set_intkey` | `set_intkey <key> <value>` | Sets an int PlayerPref |
-| `set_floatkey` | `set_floatkey <key> <value>` | Sets an float PlayerPref |
+| `set_{int/float/string}key` | `set_{keytype}key <key> <value>` | Sets a key of type PlayerPref |
+| `get_{int/float/string}key` | `set_{keytype}key <key> <value>` | Gets a PlayerPref key of type's saved value |
 | `set_stringkey` | `set_stringkey <key> <value>` | Sets an string PlayerPref |
+| `console_color` | `console_color <part> <value>` | Sets console's part's color |
+| `console_text_size` | `console_text_size <int>` | Sets the console output's text size |
+| `console_opacity` | `console_opacity <float>` | Sets the opacity of the console window |
+| `console_reset` | `console_reset` | Resets position and size of console to defaults |
 
 ### Default Behaviors
 
@@ -185,21 +192,20 @@ The `TryExecute` method returns a `CommandResponse` which has the properties `Re
 
 ## Known Limitations
 
-- Console Commands currently do not support more complex data types like `struct`, `Vector3`, `Vector2`, etc (in roadmap)
-- Console output is currently creating/destroying output log objects, instead of pooling (in roadmap)
+- If using the old input manager, input code within `FixedInput` should check `ConsoleWindow.IsTyping`
 
 
 ## Roadmap
 
 Features that are not currently in this package, but I would eventually like to add
 
-- [ ] Support structs as console command arguments
+- [x] Support structs as console command arguments
 - [X] Support gathering commands automatically, rather than manual registration
 - [ ] Add auto-complete when typing a command in Console input field
     - [X] Add suggestion box when typing a command for possible command inputs
     - [ ] Pressing `Tab` auto fills in first suggestion
     - [ ] Users can cycle through options in suggestion box with Up/Down arrow keys
 - [x] Support non-MonoBehaviour classes being able to utilize commands
-- [ ] Console window resizing/dragging
+- [x] Console window resizing/dragging
 - [ ] Dev build only console commands
-- [ ] Pool console output logs
+- [x] Pool console output logs
