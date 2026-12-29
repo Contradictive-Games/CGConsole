@@ -12,9 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4cebf3a7b436eff4f8ac9003c5a50351, type: 3}
   m_Name: Base Console Settings
   m_EditorClassIdentifier: CGConsole::CGConsole.ConsoleSettings
-  InputFieldBackgroundColor: {r: 1, g: 1, b: 1, a: 1}
-  InputTextColor: {r: 0, g: 0, b: 0, a: 1}
-  PlaceHolderTextColor: {r: 0, g: 0, b: 0, a: 1}
+  BackgroundColor: {r: 0.151, g: 0.151, b: 0.151, a: 1}
+  TopBarColor: {r: 0.008, g: 0.031, b: 1, a: 1}
+  Opacity: 1
+  InputFieldBackgroundColor: {r: 0.007843138, g: 0.03137255, b: 0.03137255, a: 1}
+  InputTextColor: {r: 1, g: 1, b: 1, a: 1}
+  PlaceHolderTextColor: {r: 1, g: 1, b: 1, a: 0.29411766}
   TextSize: 16
   NormalColor: {r: 1, g: 1, b: 1, a: 1}
   AssertColor: {r: 0, g: 1, b: 0, a: 1}
