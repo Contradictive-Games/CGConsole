@@ -1,8 +1,10 @@
 using System;
-using UnityEditor;
+using UnityEngine;
+using System.Collections.Generic;
+
 
 #if UNITY_EDITOR
-using UnityEngine;
+using UnityEditor;
 #endif
 
 namespace CG.Console
@@ -83,6 +85,18 @@ namespace CG.Console
             return false;
         }
 
+        internal bool AddMissingDefaultCommands()
+        {
+            var merged = new List<DefaultCommandSetting>(DefaultCommands);
+            foreach(var cmd in CreateDefaulstList())
+            {
+                if(!merged.Exists(c => c.CommandName == cmd.CommandName)) merged.Add(cmd);
+            }
+
+            if(merged.Count == DefaultCommands.Length) return false;
+            DefaultCommands = merged.ToArray();
+            return true;
+        }
 
 
         [ContextMenu("Reset All Settings to Defaults")]

@@ -16,6 +16,9 @@ namespace CG.Console.Editor
         {
             if (target == null || serializedObject == null) return;
 
+            if(((ConsolePackageSettings)target).AddMissingDefaultCommands()) EditorUtility.SetDirty(target);
+            serializedObject.Update();
+
             enableLogging = serializedObject.FindProperty("EnableLoggingForCommandRegistration");
             defaultCommands = serializedObject.FindProperty("DefaultCommands");
             forceInterfaceRequirement = serializedObject.FindProperty("RequireInterfaceForRegistration");

@@ -73,8 +73,8 @@ namespace CG.Console
                     if (!builtIn)
                     {
                         Debug.LogError($"[{Globals.k_PACKAGE_NAME}]: `{name}` is declared on both {existing.DeclaryingType.Name} and {method.DeclaringType.Name}");
-                        continue;
                     }
+                    continue;
                 }
 
                 commands.Add(name, new CommandDefinition(name, attr, method));
@@ -244,6 +244,7 @@ namespace CG.Console
             if (given > ps.Length)
             {
                 error = $"Too many args for `{cmd.Name}` (expected: {ps.Length})";
+                return false;
             }
 
             for (int i = 0; i < ps.Length; i++)
@@ -286,7 +287,7 @@ namespace CG.Console
             {
                 return new CommandResponse(ResponseType.Invalid, $"No command found by name `{name}`");
             }
-            
+
             string args = cmd.Parameters.Length == 0
                 ? "No args required"
                 : string.Join(" ", cmd.Parameters.Select(p => $"<{p.ParameterType.Name} {p.Name}>"));
