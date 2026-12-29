@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Added
+- Include In Release Builds setting, off by default
+- Toggle Key setting to open and close the console, for the new and old input systems
+- Close button, dragging and resizing, with the size and position saved between sessions
+- `console_color`, `console_text_size`, `console_opacity` and `console_reset` commands, saved between sessions
+- Struct arguments such as `(1, 2, 3)`, colors, and quoted text with spaces
+- `ConsoleWindow.Open`, `Close`, `Toggle`, `IsOpen`, `IsTyping` and `OpenChanged`
+
+### Changed
+- **Breaking:** the console is off in release builds unless Include In Release Builds is on
+- Keyboard input doesn't reach the game while typing in the console
+- Output lines are pooled, and logs sent while the console is closed show when it opens
+- The input field colors and text size in `ConsoleWindowSettings` are now applied
+
+### Fixed
+- Player builds failing to compile
+- Commands running when given too many arguments
+- A command with the same name as a default command stopping commands from registering
+
 ## [v0.8.0] - 2026-10-12
 
 ### Added
