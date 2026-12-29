@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.9.0] - 2026-12-29
+
 ### Added
 - Include In Release Builds setting, off by default
 - Toggle Key setting to open and close the console, for the new and old input systems
@@ -34,7 +36,8 @@
 ### Fixed
 - Package settings not saving changes
 
-[Unreleased]: https://github.com/Contradictive-Games/CGConsole/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Contradictive-Games/CGConsole/compare/v0.9.0...HEAD
+[v0.9.0]: https://github.com/Contradictive-Games/CGConsole/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/Contradictive-Games/CGConsole/compare/v0.7...v0.8.0
 
 

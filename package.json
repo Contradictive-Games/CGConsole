@@ -1,6 +1,6 @@
 {
     "name": "com.contradictivegames.console",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "displayName": "CG Console",
     "description": "A developer console that supports adding custom commands, and executing them from a console window.",
     "documentationUrl": "https://github.com/Contradictive-Games/CGConsole/blob/main/README.md",
