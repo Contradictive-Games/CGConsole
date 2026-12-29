@@ -25,6 +25,14 @@ namespace CG.Console
             }
         }
 
+        [Header("Builds")]
+        [Tooltip("Off: console only works in editor and dev builds")]
+        public bool IncludeInReleaseBuilds = false;
+
+        [Header("Input")]
+        [Tooltip("The key that opens and closes the console")]
+        public KeyCode ToggleKey = KeyCode.BackQuote;
+
         [Header("Logging")]
         [Tooltip("If you want to see the logs for every time a command is registered")]
         public bool EnableLoggingForCommandRegistration = false;
@@ -102,6 +110,8 @@ namespace CG.Console
         [ContextMenu("Reset All Settings to Defaults")]
         public void ResetToDefaults()
         {
+            IncludeInReleaseBuilds = false;
+            ToggleKey = KeyCode.BackQuote;
             EnableLoggingForCommandRegistration = false;
             RequireInterfaceForRegistration = true;
             UseCustomRegexForCommandNaming = false;

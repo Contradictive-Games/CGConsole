@@ -6,6 +6,8 @@ namespace CG.Console.Editor
     [CustomEditor(typeof(ConsolePackageSettings))]
     internal sealed class ConsolePackageSettingsEditor : UnityEditor.Editor
     {
+        private SerializedProperty includeInReleaseBuilds;
+        private SerializedProperty toggleKey;
         private SerializedProperty enableLogging;
         private SerializedProperty defaultCommands;
         private SerializedProperty forceInterfaceRequirement;
@@ -19,6 +21,8 @@ namespace CG.Console.Editor
             if(((ConsolePackageSettings)target).AddMissingDefaultCommands()) EditorUtility.SetDirty(target);
             serializedObject.Update();
 
+            includeInReleaseBuilds = serializedObject.FindProperty("IncludeInReleaseBuilds");
+            toggleKey = serializedObject.FindProperty("ToggleKey");
             enableLogging = serializedObject.FindProperty("EnableLoggingForCommandRegistration");
             defaultCommands = serializedObject.FindProperty("DefaultCommands");
             forceInterfaceRequirement = serializedObject.FindProperty("RequireInterfaceForRegistration");
@@ -43,6 +47,13 @@ namespace CG.Console.Editor
             float originalLabelWidth = EditorGUIUtility.labelWidth;
 
             EditorGUIUtility.labelWidth = EditorGUIUtility.currentViewWidth * .4f;
+            EditorGUILayout.PropertyField(includeInReleaseBuilds);
+            EditorGUILayout.Space(5);
+
+            EditorGUILayout.LabelField("Input", EditorStyles.boldLabel);
+            KeyField.Draw(new GUIContent("Toggle Key", toggleKey.tooltip), toggleKey);
+            EditorGUILayout.Space(5);
+            
             EditorGUILayout.PropertyField(enableLogging);
             EditorGUILayout.Space(5);
 

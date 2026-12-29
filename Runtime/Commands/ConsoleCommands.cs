@@ -27,6 +27,13 @@ namespace CG.Console
             }
         }
 
+        public static bool IsAvailable => IsAllowed(Application.isEditor, Debug.isDebugBuild, settings != null && settings.IncludeInReleaseBuilds);
+
+        internal static bool IsAllowed(bool isEditor, bool isDebugBuild, bool IncludeInReleaseBuilds)
+        {
+            return isEditor || isDebugBuild || IncludeInReleaseBuilds;
+        }
+
 
         #region Init
 
@@ -45,7 +52,7 @@ namespace CG.Console
         {
             if (initialized) return;
             initialized = true;
-            DiscoverCommands();
+            if(IsAvailable) DiscoverCommands();
         }
 
         private static void DiscoverCommands()
@@ -154,6 +161,8 @@ namespace CG.Console
         {
             EnsureInitialized();
 
+            if(!IsAvailable) return new CommandResponse(ResponseType.Error, "Console is turned off in build");
+            
             string[] parts = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0) return new CommandResponse(ResponseType.Invalid, "Command was empty");
 
