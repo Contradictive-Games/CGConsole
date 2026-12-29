@@ -1,21 +1,48 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.UI;
 using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace CG.Console
 {
+    [DefaultExecutionOrder(-1000)]
     [AddComponentMenu(Globals.k_PACKAGE_NAME + "/Console Window")]
     public class ConsoleWindow : MonoBehaviour, ICommandProvider
     {
+        private enum ResetTarget { All, Look, Layout }
+
+        private readonly struct LogEntry
+        {
+            public readonly string Message;
+            public readonly LogType Type;
+
+            public LogEntry(string message, LogType type)
+            {
+                Message = message;
+                Type = type;
+            }
+        }
+
         public static ConsoleWindow Instance { get; private set; }
+        public static bool IsTyping => Instance != null && Instance.HasInputFocus;
+        public static event Action<bool> OpenChanged;
 
         [Header("Console Components")]
         [SerializeField] private TMP_InputField consoleInput;
         [SerializeField] private RectTransform consoleOutputContainer;
         [SerializeField] private ScrollRect scrollRect;
         [SerializeField] private TMP_Text consoleOutputPrefab;
+
+        [Header("Window")]
+        [Tooltip("The panel that gets moved and resized. Leave empty if this component is on the panel itself")]
+        [SerializeField] private RectTransform panel;
+        [SerializeField] private Graphic topBar;
+        [SerializeField] private Button closeButton;
+        [SerializeField] private Vector2 minSize = new(400f, 200f);
+        [Tooltip("Open the console whenever this GameObject is enabled. Turn off to start closed and wait for the toggle key")]
+        [SerializeField] private bool openOnEnable = true;
 
         [Header("Auto-Complete")]
         [SerializeField] private bool autoCompleteEnabled = true;
@@ -25,94 +52,244 @@ namespace CG.Console
         [Header("Settings")]
         public ConsoleWindowSettings Settings;
 
+        private readonly Queue<LogEntry> pendingLogs = new();
+        private ConsolePackageSettings packageSettings;
+        private ConsoleOutputPool output;
+        private ConsoleInput input;
+        private ConsoleLook look;
+        private CanvasGroup canvasGroup;
+        private Graphic background;
+        private string lastInputText = "";
+        private int focusUntilFrame = -1;
+        private int ignoreCharactersUntilFrame = -1;
         private bool canAutoComplete;
 
+        public bool IsOpen { get; private set; }
+        internal ConsolePanelLayout Layout { get; private set; }
 
-        #region Enable/Disable
-
-        protected virtual void OnEnable()
-        {
-            Application.logMessageReceived += CreateConsoleOutput;
-            if(consoleInput != null) {
-                consoleInput.ActivateInputField();
-            }
-        }
-
-
-        protected virtual void OnDisable()
-        {
-            Application.logMessageReceived -= CreateConsoleOutput;
-            if(consoleInput != null) {
-                consoleInput.DeactivateInputField();
-            }
-        }
-
-        #endregion
+        private bool HasInputFocus => IsOpen && consoleInput != null
+            && (consoleInput.isFocused || Time.frameCount <= focusUntilFrame);
 
 
         #region Initialization
 
         protected virtual void Awake()
         {
-            if(Instance != null && Instance != this)
+            if(!ConsoleCommands.IsAvailable || (Instance != null && Instance != this))
             {
                 Destroy(gameObject);
                 return;
             }
-            
+
             Instance = this;
-            DontDestroyOnLoad(gameObject);
+            if(transform.parent == null) DontDestroyOnLoad(gameObject);
 
             if(Settings == null)
             {
-                Debug.LogWarning("[CG Console]: No ConsoleWindowSettings assigned, using defaults");
+                Debug.LogWarning($"[{Globals.k_PACKAGE_NAME}]: No ConsoleWindowSettings assigned, using defaults");
                 Settings = ScriptableObject.CreateInstance<ConsoleWindowSettings>();
             }
 
+            if(consoleOutputPrefab == null) consoleOutputPrefab = CreateOutputPrefab();
+            if(panel == null && !TryGetComponent(out Canvas _)) panel = transform as RectTransform;
+            if(panel != null) background = panel.GetComponent<Graphic>();
+            if(!TryGetComponent(out canvasGroup)) canvasGroup = gameObject.AddComponent<CanvasGroup>();
 
-            if(consoleOutputPrefab == null)
-            {
-                Debug.LogWarning($"We are creating a basic ConsoleOutput Prefab, as none were assigned within the inspector");
-                GameObject obj = new GameObject("consoleoutput");
-                consoleOutputPrefab = obj.AddComponent<TextMeshProUGUI>();
-                consoleOutputPrefab.fontSize = Settings.TextSize;
-                obj.transform.SetParent(transform);
-                consoleOutputPrefab.gameObject.SetActive(false);
-            }
+            packageSettings = ConsolePackageSettings.GetOrCreateSettings();
+            input = new ConsoleInput(() => HasInputFocus);
+            look = ConsoleStorage.Load<ConsoleLook>(ConsoleStorage.k_LookKey);
+            if(consoleOutputContainer != null) output = new ConsoleOutputPool(consoleOutputPrefab, consoleOutputContainer);
+            if(closeButton != null) closeButton.onClick.AddListener(Close);
 
-            canAutoComplete = autoCompleteEnabled && autoCompletePopup != null && autoCompleteText != null;
-            if(consoleInput != null)
-            {
-                consoleInput.onSubmit.AddListener(OnCommandSubmitted);
-                if(canAutoComplete)
-                {
-                    consoleInput.onValueChanged.AddListener(OnInputFieldUpdated);
-                    autoCompletePopup.SetActive(false);
-                }
-            }
-
+            SetUpInputField();
+            SetVisible(false);
         }
 
+        private TMP_Text CreateOutputPrefab()
+        {
+            Debug.LogWarning($"[{Globals.k_PACKAGE_NAME}]: No output prefab assigned, using a basic one");
+            var obj = new GameObject("consoleoutput");
+            obj.SetActive(false);
+            obj.transform.SetParent(transform, false);
+            return obj.AddComponent<TextMeshProUGUI>();
+        }
+
+        private void SetUpInputField()
+        {
+            canAutoComplete = autoCompleteEnabled && autoCompletePopup != null && autoCompleteText != null;
+            if(consoleInput == null) return;
+
+            consoleInput.onSubmit.AddListener(OnCommandSubmitted);
+            if(consoleInput.characterValidation == TMP_InputField.CharacterValidation.None)
+            {
+                consoleInput.onValidateInput ??= FilterCharacter;
+            }
+
+            if(!canAutoComplete) return;
+            consoleInput.onValueChanged.AddListener(OnInputFieldUpdated);
+            autoCompletePopup.SetActive(false);
+        }
+
+        protected virtual void Start()
+        {
+            if(Instance != this) return;
+            ApplyLook();
+            if(panel == null || panel.parent is not RectTransform) return;
+
+            Canvas.ForceUpdateCanvases();
+            Layout = new ConsolePanelLayout(panel, minSize);
+            Layout.Load();
+        }
+
+        #endregion
+
+
+        #region Enable/Disable
+
+        protected virtual void OnEnable()
+        {
+            if(Instance != this) return;
+            Application.logMessageReceived += QueueLog;
+            input.Enable();
+            if(openOnEnable) Open();
+        }
+
+        protected virtual void OnDisable()
+        {
+            if(Instance != this) return;
+            Close();
+            input.Disable();
+            Application.logMessageReceived -= QueueLog;
+        }
+
+        protected virtual void OnDestroy()
+        {
+            if(Instance == this) Instance = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetInstance()
+        {
+            Instance = null;
+            OpenChanged = null;
+        }
+
+        #endregion
+
+
+        #region Open/Close
+
+        public void Open()
+        {
+            if(!gameObject.activeSelf) gameObject.SetActive(true);
+            if(IsOpen || Instance != this) return;
+
+            IsOpen = true;
+            SetVisible(true);
+            Layout?.KeepOnScreen();
+            FocusInput();
+            OpenChanged?.Invoke(true);
+        }
+
+        public void Close()
+        {
+            if(!IsOpen) return;
+
+            IsOpen = false;
+            focusUntilFrame = -1;
+            SetVisible(false);
+            if(canAutoComplete) autoCompletePopup.SetActive(false);
+            if(consoleInput != null)
+            {
+                consoleInput.DeactivateInputField();
+                EventSystem events = EventSystem.current;
+                if(events != null && !events.alreadySelecting && events.currentSelectedGameObject == consoleInput.gameObject)
+                {
+                    events.SetSelectedGameObject(null);
+                }
+            }
+            OpenChanged?.Invoke(false);
+        }
+
+        public void Toggle()
+        {
+            if(IsOpen) Close();
+            else Open();
+        }
+
+        internal void FocusInput()
+        {
+            if(IsOpen) focusUntilFrame = Time.frameCount + 2;
+        }
+
+        private void SetVisible(bool visible)
+        {
+            canvasGroup.alpha = visible ? look.GetOpacity(Settings) : 0f;
+            canvasGroup.interactable = visible;
+            canvasGroup.blocksRaycasts = visible;
+        }
+
+        protected virtual void Update()
+        {
+            if(Instance != this) return;
+
+            input.SetToggleKey(packageSettings != null ? packageSettings.ToggleKey : KeyCode.BackQuote);
+            if(input.ConsumeToggle()) ToggleFromKey();
+            input.BlockGameInput();
+        }
+
+        private void ToggleFromKey()
+        {
+            bool typing = HasInputFocus;
+            if(typing && packageSettings != null && ConsoleKeys.IsTypingKey(packageSettings.ToggleKey)) return;
+
+            Toggle();
+            ignoreCharactersUntilFrame = Time.frameCount + 1;
+            if(typing) consoleInput.SetTextWithoutNotify(lastInputText);
+        }
+
+        private char FilterCharacter(string text, int index, char character)
+        {
+            return Time.frameCount <= ignoreCharactersUntilFrame ? '\0' : character;
+        }
 
         #endregion
 
 
         #region LogHandling
 
-        private void CreateConsoleOutput(string message, string stackTrace = "", LogType type = LogType.Log)
+        private void QueueLog(string message, string stackTrace, LogType type)
         {
-            while(consoleOutputContainer.childCount > 0 && consoleOutputContainer.childCount >= Settings.MaxLines)
+            while(pendingLogs.Count > 0 && pendingLogs.Count >= Settings.MaxLines)
             {
-                Transform oldest = consoleOutputContainer.GetChild(0);
-                oldest.SetParent(null);
-                Destroy(oldest.gameObject);
+                pendingLogs.Dequeue();
             }
 
-            TMP_Text output = Instantiate(consoleOutputPrefab, consoleOutputContainer);
-            output.gameObject.SetActive(true);
-            string log = $"<color=#{Settings.GetLogColorByLogType(type)}>[{DateTime.Now:HH:mm:ss}]: {message} {(Settings.ShowStackTrace ? $"Stack Trace: {stackTrace}" : "")}</color>";
+            string trace = Settings.ShowStackTrace ? $" Stack Trace: {stackTrace}" : "";
+            pendingLogs.Enqueue(new LogEntry($"[{DateTime.Now:HH:mm:ss}]: {message}{trace}", type));
+        }
 
-            output.SetText(log);
+        protected virtual void LateUpdate()
+        {
+            if(!IsOpen) return;
+            if(consoleInput != null)
+            {
+                lastInputText = consoleInput.text;
+                if(!consoleInput.isFocused && Time.frameCount <= focusUntilFrame) consoleInput.ActivateInputField();
+            }
+            ShowPendingLogs();
+        }
+
+        private void ShowPendingLogs()
+        {
+            int count = pendingLogs.Count;
+            if(count == 0 || output == null) return;
+
+            for(int i = 0; i < count; i++)
+            {
+                LogEntry entry = pendingLogs.Dequeue();
+                output.Add(entry.Message, entry.Type, Settings.MaxLines, look, Settings);
+            }
 
             Canvas.ForceUpdateCanvases();
             if(scrollRect != null) scrollRect.verticalNormalizedPosition = 0f;
@@ -123,13 +300,12 @@ namespace CG.Console
 
         #region InputField Handling
 
-
-        private void OnCommandSubmitted(string input)
+        private void OnCommandSubmitted(string text)
         {
-            CommandResponse response = ConsoleCommands.TryExecute(input);
-            if(Settings.ShowCommandResponseLogs && !String.IsNullOrWhiteSpace(response.Message)) 
+            CommandResponse response = ConsoleCommands.TryExecute(text);
+            if(Settings.ShowCommandResponseLogs && !string.IsNullOrWhiteSpace(response.Message))
             {
-                CreateConsoleOutput(response.Message, type: response.ResponseType.ToLogType());
+                QueueLog(response.Message, "", response.ResponseType.ToLogType());
             }
 
             if(response.ResponseType == ResponseType.Success)
@@ -138,52 +314,98 @@ namespace CG.Console
                 if(canAutoComplete) autoCompletePopup.SetActive(false);
             }
 
-            consoleInput.ActivateInputField();
+            FocusInput();
         }
 
-
-        private void OnInputFieldUpdated(string input)
+        private void OnInputFieldUpdated(string text)
         {
-            if(input.Length == 0 || input.Contains(" ")) {
-                if(autoCompletePopup.activeInHierarchy) autoCompletePopup.SetActive(false);
-                return;
-            }
-            
-            List<string> commands = ConsoleCommands.GetCommandAutoComplete(input);
-            if(commands.Count == 0) {
+            if(text.Length == 0 || text.Contains(" "))
+            {
                 autoCompletePopup.SetActive(false);
-                autoCompleteText.SetText("");
                 return;
             }
 
-            autoCompletePopup.SetActive(true);
-            string txt = "";
-            foreach(var cmd in commands)
-            {
-                txt += cmd + "\n";
-            }
-            autoCompleteText.SetText(txt);
+            List<string> commands = ConsoleCommands.GetCommandAutoComplete(text);
+            autoCompletePopup.SetActive(commands.Count > 0);
+            autoCompleteText.SetText(string.Join("\n", commands));
         }
 
         #endregion
 
+
+        #region Look
+
+        private void ApplyLook()
+        {
+            SetColor(background, ConsoleColorPart.Background);
+            SetColor(topBar, ConsoleColorPart.TopBar);
+            if(consoleInput != null)
+            {
+                SetColor(consoleInput.targetGraphic, ConsoleColorPart.Input);
+                SetColor(consoleInput.textComponent, ConsoleColorPart.InputText);
+                SetColor(consoleInput.placeholder, ConsoleColorPart.Placeholder);
+            }
+            output?.Restyle(look, Settings);
+            if(IsOpen) canvasGroup.alpha = look.GetOpacity(Settings);
+        }
+
+        private void SetColor(Graphic graphic, ConsoleColorPart part)
+        {
+            if(graphic != null) graphic.color = look.GetColor(part, Settings);
+        }
+
+        private CommandResponse SaveLook()
+        {
+            ConsoleStorage.Save(ConsoleStorage.k_LookKey, look);
+            ApplyLook();
+            return new CommandResponse(ResponseType.Success);
+        }
+
+        #endregion
+
+
+        #region Commands
+
         [ConsoleCmd("clear", "Clear the console output")]
         private void Clear()
         {
-            for(int i = consoleOutputContainer.childCount - 1; i >= 0; i--)
-            {
-                Destroy(consoleOutputContainer.GetChild(i).gameObject);
-            }
+            pendingLogs.Clear();
+            output?.Clear();
         }
 
-
-        protected virtual void OnDestroy()
+        [ConsoleCmd("console_color", "Set a console color, like: console_color background #202020")]
+        private CommandResponse SetPartColor(ConsoleColorPart part, Color color)
         {
-            if(Instance == this) Instance = null;
+            look.SetColor(part, color);
+            return SaveLook();
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetInstance() => Instance = null;
+        [ConsoleCmd("console_text_size", "Set the size of the output text")]
+        private CommandResponse SetTextSize(int size)
+        {
+            if(look.TrySetTextSize(size)) return SaveLook();
+            return new CommandResponse(ResponseType.Invalid,
+                $"Text size must be {ConsoleLook.k_MinTextSize} to {ConsoleLook.k_MaxTextSize}");
+        }
 
+        [ConsoleCmd("console_opacity", "Set how see-through the console is, from 0.1 to 1")]
+        private CommandResponse SetOpacity(float opacity)
+        {
+            if(look.TrySetOpacity(opacity)) return SaveLook();
+            return new CommandResponse(ResponseType.Invalid, "Opacity must be 0.1 to 1");
+        }
+
+        [ConsoleCmd("console_reset", "Reset the console's look, layout, or both")]
+        private void ResetConsole(ResetTarget target = ResetTarget.All)
+        {
+            if(target != ResetTarget.Look) Layout?.Reset();
+            if(target == ResetTarget.Layout) return;
+
+            ConsoleStorage.Delete(ConsoleStorage.k_LookKey);
+            look = new ConsoleLook();
+            ApplyLook();
+        }
+
+        #endregion
     }
 }
