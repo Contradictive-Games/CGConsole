@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -162,9 +161,13 @@ namespace CG.Console
             EnsureInitialized();
 
             if(!IsAvailable) return new CommandResponse(ResponseType.Error, "Console is turned off in build");
-            
-            string[] parts = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) return new CommandResponse(ResponseType.Invalid, "Command was empty");
+
+            var parts = new List<string>();
+            if(!CommandTokenizer.TrySplitWords(input ?? "", parts, out string splitError))
+            {
+                return new CommandResponse(ResponseType.Invalid, splitError);
+            }
+            if (parts.Count == 0) return new CommandResponse(ResponseType.Invalid, "Command was empty");
 
 
             string name = parts[0].ToLowerInvariant();
@@ -243,12 +246,12 @@ namespace CG.Console
             }
         }
 
-        private static bool TryBindArgs(CommandDefinition cmd, string[] parts, out object[] args, out string error)
+        private static bool TryBindArgs(CommandDefinition cmd, List<string> parts, out object[] args, out string error)
         {
             ParameterInfo[] ps = cmd.Parameters;
             args = new object[ps.Length];
             error = null;
-            int given = parts.Length - 1;
+            int given = parts.Count - 1;
 
             if (given > ps.Length)
             {
@@ -269,17 +272,9 @@ namespace CG.Console
                     return false;
                 }
 
-                string arg = parts[i + 1];
-                Type type = ps[i].ParameterType;
-                try
+                if(!ArgumentParser.TryParse(parts[i + 1], ps[i].ParameterType, out args[i], out string reason))
                 {
-                    args[i] = type.IsEnum
-                        ? Enum.Parse(type, arg, true)
-                        : Convert.ChangeType(arg, type, CultureInfo.InvariantCulture);
-                }
-                catch
-                {
-                    error = $"Failed to conver arg `{arg}` to type `{type.Name}`";
+                    error = $"{ps[i].Name}: {reason}";
                     return false;
                 }
             }
@@ -299,7 +294,7 @@ namespace CG.Console
 
             string args = cmd.Parameters.Length == 0
                 ? "No args required"
-                : string.Join(" ", cmd.Parameters.Select(p => $"<{p.ParameterType.Name} {p.Name}>"));
+                : string.Join(" ", cmd.Parameters.Select(p => $"<{p.Name}: {ArgumentParser.Describe(p.ParameterType)}>"));
 
             string description = string.IsNullOrWhiteSpace(cmd.Description)
                 ? "No description provided"
