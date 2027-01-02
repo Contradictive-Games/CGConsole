@@ -39,7 +39,7 @@ Speed up testing by adding an in-game developer console that can execute any cus
 4. Replace the tag with the latest version from the [Releases](https://github.com/Contradictive-Games/CGConsole/releases) page.
 
 ```text
-https://github.com/Contradictive-Games/CGConsole.git#v0.9.0
+https://github.com/Contradictive-Games/CGConsole.git#v0.9.1
 ```
 
 **Requirements:**
