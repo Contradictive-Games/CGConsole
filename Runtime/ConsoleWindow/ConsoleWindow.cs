@@ -62,14 +62,19 @@ namespace CG.Console
         private string lastInputText = "";
         private int focusUntilFrame = -1;
         private int ignoreCharactersUntilFrame = -1;
+        private int caretAtEndUntilFrame = -1;
         private bool canAutoComplete;
+        private readonly List<string> history = new();
+        private List<string> suggestions = new();
+        private int historyIndex = -1;
+        private int suggestionIndex = -1;
+        private ConsoleNavigation pendingNavigation;
 
         public bool IsOpen { get; private set; }
         internal ConsolePanelLayout Layout { get; private set; }
 
         private bool HasInputFocus => IsOpen && consoleInput != null
             && (consoleInput.isFocused || Time.frameCount <= focusUntilFrame);
-
 
         #region Initialization
 
@@ -125,9 +130,8 @@ namespace CG.Console
                 consoleInput.onValidateInput ??= FilterCharacter;
             }
 
-            if(!canAutoComplete) return;
             consoleInput.onValueChanged.AddListener(OnInputFieldUpdated);
-            autoCompletePopup.SetActive(false);
+            HideSuggestions();
         }
 
         protected virtual void Start()
@@ -198,7 +202,7 @@ namespace CG.Console
             IsOpen = false;
             focusUntilFrame = -1;
             SetVisible(false);
-            if(canAutoComplete) autoCompletePopup.SetActive(false);
+            HideSuggestions();
             if(consoleInput != null)
             {
                 consoleInput.DeactivateInputField();
@@ -234,6 +238,7 @@ namespace CG.Console
             if(Instance != this) return;
 
             input.SetToggleKey(packageSettings != null ? packageSettings.ToggleKey : KeyCode.BackQuote);
+            pendingNavigation = input.ConsumeNavigation();
             if(input.ConsumeToggle()) ToggleFromKey();
             input.BlockGameInput();
         }
@@ -274,6 +279,9 @@ namespace CG.Console
             if(!IsOpen) return;
             if(consoleInput != null)
             {
+                Navigate(pendingNavigation);
+                pendingNavigation = ConsoleNavigation.None;
+                if(Time.frameCount <= caretAtEndUntilFrame) consoleInput.stringPosition = consoleInput.text.Length;
                 lastInputText = consoleInput.text;
                 if(!consoleInput.isFocused && Time.frameCount <= focusUntilFrame) consoleInput.ActivateInputField();
             }
@@ -308,26 +316,97 @@ namespace CG.Console
                 QueueLog(response.Message, "", response.ResponseType.ToLogType());
             }
 
+            bool wasBrowsingHistory = historyIndex >= 0;
+            AddToHistory(text);
             if(response.ResponseType == ResponseType.Success)
             {
                 consoleInput.text = "";
-                if(canAutoComplete) autoCompletePopup.SetActive(false);
+                HideSuggestions();
+                historyIndex = -1;
             }
+            else if(wasBrowsingHistory) historyIndex = history.Count - 1;
 
             FocusInput();
         }
 
+        private void AddToHistory(string text)
+        {
+            if(string.IsNullOrWhiteSpace(text)) return;
+            if(history.Count == 0 || history[^1] != text) history.Add(text);
+        }
+
         private void OnInputFieldUpdated(string text)
         {
+            historyIndex = -1;
+            suggestionIndex = -1;
+            if(!canAutoComplete) return;
+
             if(text.Length == 0 || text.Contains(" "))
             {
-                autoCompletePopup.SetActive(false);
+                HideSuggestions();
                 return;
             }
 
-            List<string> commands = ConsoleCommands.GetCommandAutoComplete(text);
-            autoCompletePopup.SetActive(commands.Count > 0);
-            autoCompleteText.SetText(string.Join("\n", commands));
+            suggestions = ConsoleCommands.GetCommandAutoComplete(text);
+            autoCompletePopup.SetActive(suggestions.Count > 0);
+            ShowSuggestions();
+        }
+
+        private void ShowSuggestions()
+        {
+            string list = string.Join("\n", suggestions);
+            if(suggestionIndex >= 0 && autoCompleteText.richText)
+            {
+                int start = suggestionIndex;
+                for(int i = 0; i < suggestionIndex; i++)
+                {
+                    start += suggestions[i].Length;
+                }
+
+                string color = ColorUtility.ToHtmlStringRGBA(look.GetColor(ConsoleColorPart.Suggestion, Settings));
+                list = list.Insert(start + suggestions[suggestionIndex].Length, "</color>").Insert(start, $"<color=#{color}>");
+            }
+            autoCompleteText.SetText(list);
+        }
+
+        private void HideSuggestions()
+        {
+            suggestions.Clear();
+            suggestionIndex = -1;
+            if(canAutoComplete) autoCompletePopup.SetActive(false);
+        }
+
+        private void Navigate(ConsoleNavigation navigation)
+        {
+            if(navigation == ConsoleNavigation.None) return;
+
+            if(navigation == ConsoleNavigation.Complete)
+            {
+                if(suggestionIndex < 0) CycleSuggestions(1);
+                return;
+            }
+
+            int step = navigation == ConsoleNavigation.Up ? -1 : 1;
+            if(suggestions.Count > 0) CycleSuggestions(step);
+            else if(historyIndex >= 0 || consoleInput.text.Length == 0) CycleInput(history, ref historyIndex, step);
+        }
+
+        private void CycleSuggestions(int step)
+        {
+            if(suggestions.Count == 0) return;
+            CycleInput(suggestions, ref suggestionIndex, step);
+            ShowSuggestions();
+        }
+
+        private void CycleInput(List<string> options, ref int index, int step)
+        {
+            if(options.Count == 0) return;
+
+            if(index < 0) index = step > 0 ? 0 : options.Count - 1;
+            else index = (index + step + options.Count) % options.Count;
+
+            consoleInput.SetTextWithoutNotify(options[index]);
+            caretAtEndUntilFrame = Time.frameCount + 2;
         }
 
         #endregion

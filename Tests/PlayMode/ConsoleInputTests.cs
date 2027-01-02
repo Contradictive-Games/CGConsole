@@ -146,6 +146,130 @@ namespace CG.Console.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator Tab_FillsInTheFirstSuggestion()
+        {
+            rig = new ConsoleRig();
+            yield return Settle();
+            rig.Input.text = "intkey";
+            string[] options = rig.PopupText.text.Split('\n');
+
+            yield return Tap(Key.Tab);
+            Assert.AreEqual(options[0], rig.Input.text);
+            Assert.AreEqual(options[0].Length, rig.Input.stringPosition);
+            Assert.IsTrue(rig.Popup.activeSelf);
+            Assert.AreEqual(Highlighted(options, 0), rig.PopupText.text);
+
+            yield return Tap(Key.Tab);
+            Assert.AreEqual(options[0], rig.Input.text);
+
+            rig.Input.text = "intke";
+            StringAssert.DoesNotContain("<color", rig.PopupText.text);
+        }
+
+        [UnityTest]
+        public IEnumerator AltTab_DoesNotComplete()
+        {
+            rig = new ConsoleRig();
+            yield return Settle();
+            rig.Input.text = "intkey";
+            yield return Tap(Key.LeftAlt, Key.Tab);
+            Assert.AreEqual("intkey", rig.Input.text);
+        }
+
+        [UnityTest]
+        public IEnumerator Arrows_CycleSuggestions_HighlightingTheCurrentOne()
+        {
+            rig = new ConsoleRig();
+            yield return Settle();
+            rig.Input.text = "intkey";
+            string[] options = rig.PopupText.text.Split('\n');
+            Assert.Greater(options.Length, 1);
+
+            for(int i = 0; i <= options.Length; i++)
+            {
+                yield return Tap(Key.DownArrow);
+                Assert.AreEqual(options[i % options.Length], rig.Input.text);
+                Assert.IsTrue(rig.Popup.activeSelf);
+                Assert.AreEqual(Highlighted(options, i % options.Length), rig.PopupText.text);
+            }
+
+            yield return Tap(Key.UpArrow);
+            Assert.AreEqual(options[^1], rig.Input.text);
+        }
+
+        [UnityTest]
+        public IEnumerator Arrows_OnEmptyField_CyclePreviousCommands_WithoutThePopup()
+        {
+            rig = new ConsoleRig();
+            yield return Settle();
+            Submit("clear");
+            Submit("help");
+            Submit("help");
+            yield return Settle();
+            Assert.IsEmpty(rig.Input.text);
+
+            string[] expected = { "help", "clear", "help" };
+            for(int i = 0; i < expected.Length; i++)
+            {
+                yield return Tap(Key.UpArrow);
+                Assert.AreEqual(expected[i], rig.Input.text);
+                Assert.IsFalse(rig.Popup.activeSelf);
+            }
+
+            yield return Tap(Key.DownArrow);
+            Assert.AreEqual("clear", rig.Input.text);
+        }
+
+        [UnityTest]
+        public IEnumerator PreviousCommand_ThatFailsAgain_KeepsCycling()
+        {
+            rig = new ConsoleRig();
+            yield return Settle();
+            Submit("clear");
+            Submit("cgtest_missing 1");
+            rig.Input.text = "";
+            yield return Tap(Key.UpArrow);
+            Assert.AreEqual("cgtest_missing 1", rig.Input.text);
+
+            rig.Input.onSubmit.Invoke(rig.Input.text);
+            yield return Settle();
+            yield return Tap(Key.UpArrow);
+            Assert.AreEqual("clear", rig.Input.text);
+        }
+
+        [UnityTest]
+        public IEnumerator Arrows_LeaveTypedArgumentsAlone()
+        {
+            rig = new ConsoleRig();
+            yield return Settle();
+            Submit("clear");
+            rig.Input.text = "set_intkey a";
+            yield return Tap(Key.UpArrow);
+            yield return Tap(Key.Tab);
+            Assert.AreEqual("set_intkey a", rig.Input.text);
+        }
+
+        private string Highlighted(string[] options, int index)
+        {
+            var lines = (string[])options.Clone();
+            string color = ColorUtility.ToHtmlStringRGBA(rig.Settings.SelectedSuggestionColor);
+            lines[index] = $"<color=#{color}>{lines[index]}</color>";
+            return string.Join("\n", lines);
+        }
+
+        private void Submit(string text)
+        {
+            rig.Input.text = text;
+            rig.Input.onSubmit.Invoke(text);
+        }
+
+        private IEnumerator Tap(params Key[] keys)
+        {
+            yield return Press(keys);
+            yield return Press();
+        }
+
         private IEnumerator Press(params Key[] keys)
         {
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));

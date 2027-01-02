@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+- `Tab` fills in the first suggestion while typing a command
+- Up/Down arrows cycle through the suggestions, or through previous commands when the input field is empty
+- The current suggestion is highlighted, with a `SelectedSuggestionColor` setting and `console_color suggestion`
+
 ## [v0.9.0] - 2026-12-29
 
 ### Added

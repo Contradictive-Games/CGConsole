@@ -118,6 +118,15 @@ The main one is the `?` mod. When typing any command and adding the `?` to the e
 
 The console also offers suggestions for commands you may want to type by searching through the commands list based off your input. This does a simple lookup by character matching.
 
+| Key | While suggestions are showing | With an empty input field |
+|---|---|---|
+| `Tab` | Fills in the first suggestion | |
+| `Up` / `Down` | Cycles through the suggestions | Cycles through previous commands |
+
+These only change the text in the input field. Press `Enter` to run the command.
+
+The current suggestion is highlighted. Set its color with `SelectedSuggestionColor` in your `ConsoleWindowSettings`, or with `console_color suggestion <color>`.
+
 
 ### Attribute Usage
 
@@ -201,10 +210,10 @@ Features that are not currently in this package, but I would eventually like to 
 
 - [x] Support structs as console command arguments
 - [X] Support gathering commands automatically, rather than manual registration
-- [ ] Add auto-complete when typing a command in Console input field
+- [X] Add auto-complete when typing a command in Console input field
     - [X] Add suggestion box when typing a command for possible command inputs
-    - [ ] Pressing `Tab` auto fills in first suggestion
-    - [ ] Users can cycle through options in suggestion box with Up/Down arrow keys
+    - [X] Pressing `Tab` auto fills in first suggestion
+    - [X] Users can cycle through options in suggestion box with Up/Down arrow keys
 - [x] Support non-MonoBehaviour classes being able to utilize commands
 - [x] Console window resizing/dragging
 - [ ] Dev build only console commands

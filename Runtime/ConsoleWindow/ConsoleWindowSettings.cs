@@ -15,6 +15,10 @@ namespace CG.Console
         public Color InputTextColor = Color.black;
         public Color PlaceHolderTextColor = Color.black;
 
+        [Header("Auto-Complete")]
+        [Tooltip("Color of the suggestion picked with Tab or the arrow keys")]
+        public Color SelectedSuggestionColor = Color.yellow;
+
         [Header("Output Text")]
         public int TextSize = 24;
         public Color NormalColor = Color.white;

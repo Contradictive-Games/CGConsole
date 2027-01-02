@@ -24,6 +24,7 @@ namespace CG.Console
             ConsoleColorPart.Error => settings.ErrorColor,
             ConsoleColorPart.Exception => settings.ExceptionColor,
             ConsoleColorPart.Assert => settings.AssertColor,
+            ConsoleColorPart.Suggestion => settings.SelectedSuggestionColor,
             _ => settings.NormalColor
         };
 

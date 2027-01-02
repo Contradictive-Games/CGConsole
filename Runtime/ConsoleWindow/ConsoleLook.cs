@@ -15,7 +15,8 @@ namespace CG.Console
         Warning,
         Error,
         Exception,
-        Assert
+        Assert,
+        Suggestion
     }
 
     [Serializable]
